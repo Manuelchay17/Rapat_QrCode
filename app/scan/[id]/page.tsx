@@ -341,14 +341,15 @@ export default function VerificationScanPage() {
               </div>
               <div className="bg-white rounded-[1.5rem] border-4 border-slate-800 h-48 flex items-center justify-center relative shadow-inner overflow-hidden cursor-crosshair">
                 {SignatureComponent && (
-                  <SignatureComponent 
-                    ref={sigCanvas}
-                    penColor="#000"
-                    minWidth={1.2}  
-                    maxWidth={1.2}  
-                    dotSize={1.2}   
-                    canvasProps={{ className: "w-full h-48", style: { touchAction: 'none' } }}
-                  />
+                 <SignatureComponent 
+  ref={sigCanvas}
+  penColor="#000"
+  minWidth={1.5} // Naikkan sedikit ke 1.5 agar tidak terlalu tipis saat flat
+  maxWidth={1.5} // Harus sama persis dengan minWidth
+  dotSize={1.5}  
+  velocityFilterWeight={0} // CRITICAL: Set ke 0 untuk mematikan fungsi tebal-tipis bawaan library
+  canvasProps={{ className: "w-full h-48", style: { touchAction: 'none' } }}
+/>
                 )}
               </div>
             </div>
