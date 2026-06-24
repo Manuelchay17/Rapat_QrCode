@@ -10,20 +10,6 @@ import {
   Tooltip, ResponsiveContainer, PieChart, Pie, Cell 
 } from "recharts";
 
-// ... (trendData dan presenceData tetap sama)
-const trendData = [
-  { day: "Mon", count: 45 }, { day: "Tue", count: 52 },
-  { day: "Wed", count: 38 }, { day: "Thu", count: 65 },
-  { day: "Fri", count: 48 }, { day: "Sat", count: 20 },
-  { day: "Sun", count: 15 },
-];
-
-const presenceData = [
-  { name: "Hadir", value: 85, color: "#3b82f6" },
-  { name: "Izin", value: 10, color: "#f59e0b" },
-  { name: "Sakit", value: 5, color: "#ef4444" },
-];
-
 export default function DashboardPage() {
   const [selectedYear, setSelectedYear] = useState("2026");
   const [stats, setStats] = useState<any>(null);
@@ -64,7 +50,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6 md:space-y-8 text-slate-200">
       
-      {/* Header: Stack di mobile, row di desktop */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl md:text-3xl font-black tracking-tighter text-white uppercase">Insights</h1>
@@ -85,13 +71,13 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Stats Grid: 1 kolom (mobile), 2 kolom (tablet), 3 kolom (desktop) */}
+      {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
-        {/* YEARLY STATS */}
+        {/* YEARLY STATS (Sudah ditambahkan tanda kurung tahun & penyesuaian kalimat) */}
         {[
           { title: `Total Rapat (${selectedYear})`, value: stats?.yearly?.totalRapat || "0", icon: CalendarDays, trend: "Live" },
-          { title: `Total Peserta`, value: stats?.yearly?.totalPeserta || "0", icon: Users, trend: "+12%" },
-          { title: `Total Scan`, value: stats?.yearly?.totalScan || "0", icon: QrCode, trend: "Present" },
+          { title: `Total Peserta (${selectedYear})`, value: stats?.yearly?.totalPeserta || "0", icon: Users, trend: "Active" },
+          { title: `Total Hadir / Scan (${selectedYear})`, value: stats?.yearly?.totalScan || "0", icon: QrCode, trend: "Present" },
         ].map((item, i) => (
           <div key={i} className="group bg-slate-900/40 border border-slate-800 p-5 md:p-6 rounded-[1.5rem] md:rounded-[2rem] hover:border-blue-500/50 transition-all duration-500">
             <div className="flex justify-between items-start mb-4">
@@ -128,8 +114,10 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      {/* Chart Section: Tumpuk di mobile */}
+      {/* Chart Section */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        {/* Activity Trend */}
         <div className="lg:col-span-2 bg-slate-900/40 border border-slate-800 rounded-[1.5rem] md:rounded-[2.5rem] p-5 md:p-8 shadow-2xl">
           <div className="flex justify-between items-center mb-8 md:mb-10">
             <h3 className="text-[9px] md:text-xs font-black uppercase tracking-[0.3em] text-slate-500">Activity Trend</h3>
@@ -139,7 +127,7 @@ export default function DashboardPage() {
           </div>
           <div className="h-[250px] md:h-[300px] w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={trendData}>
+              <AreaChart data={stats?.activityTrend || []}>
                 <defs>
                   <linearGradient id="colorCount" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
@@ -159,13 +147,20 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* Attendance Share */}
         <div className="bg-slate-900/40 border border-slate-800 rounded-[1.5rem] md:rounded-[2.5rem] p-5 md:p-8 flex flex-col shadow-2xl">
           <h3 className="text-[9px] md:text-xs font-black uppercase tracking-[0.3em] text-slate-500 mb-6 md:mb-10">Attendance Share</h3>
           <div className="flex-1 min-h-[200px] md:min-h-[220px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={presenceData} innerRadius="60%" outerRadius="85%" paddingAngle={8} dataKey="value">
-                  {presenceData.map((entry, index) => (
+                <Pie 
+                  data={stats?.presenceShare || []} 
+                  innerRadius="60%" 
+                  outerRadius="85%" 
+                  paddingAngle={8} 
+                  dataKey="value"
+                >
+                  {stats?.presenceShare?.map((entry: any, index: number) => (
                     <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
                   ))}
                 </Pie>
@@ -173,8 +168,9 @@ export default function DashboardPage() {
               </PieChart>
             </ResponsiveContainer>
           </div>
+          
           <div className="grid grid-cols-1 gap-2 mt-4 md:mt-6">
-            {presenceData.map((item) => (
+            {stats?.presenceShare?.map((item: any) => (
               <div key={item.name} className="flex justify-between items-center bg-slate-950/50 p-2.5 rounded-xl border border-slate-800/50">
                 <div className="flex items-center gap-2">
                   <div className="w-2.5 h-2.5 rounded-full" style={{backgroundColor: item.color}} />
@@ -185,6 +181,7 @@ export default function DashboardPage() {
             ))}
           </div>
         </div>
+
       </div>
     </div>
   );

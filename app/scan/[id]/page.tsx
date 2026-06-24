@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { 
   CheckCircle, Search, MapPin, Calendar, 
   Clock, Eraser, PenTool, UserPlus, ChevronRight,
-  XCircle, AlertCircle, Loader2
+  XCircle, AlertCircle, Loader2, Briefcase
 } from "lucide-react";
 import { useParams } from "next/navigation";
 
@@ -12,6 +12,7 @@ export default function VerificationScanPage() {
   const params = useParams();
   const eventId = params.id as string;
   const sigCanvas = useRef<any>(null);
+  const signatureSectionRef = useRef<HTMLDivElement>(null); // Ref untuk auto-scroll
 
   // --- STATE DATA EVENT ---
   const [eventData, setEventData] = useState({
@@ -33,10 +34,21 @@ export default function VerificationScanPage() {
   const [dbPeserta, setDbPeserta] = useState<any[]>([]);
   const [SignatureComponent, setSignatureComponent] = useState<any>(null);
 
-  // Fungsi cek waktu lampau
   const isEventPast = (dateRaw: string, time: string) => {
     const eventDateTime = new Date(`${dateRaw}T${time}`);
     return eventDateTime < new Date();
+  };
+
+  // Fungsi untuk lepas focus keyboard dan scroll ke ttd
+  const scrollToSignature = () => {
+    // Menghilangkan keyboard di HP
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    // Scroll mulus ke area tanda tangan setelah keyboard menutup
+    setTimeout(() => {
+      signatureSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 150);
   };
 
   useEffect(() => {
@@ -52,8 +64,6 @@ export default function VerificationScanPage() {
         const eventRes = await fetch(`/api/events/${eventId}`);
         if (eventRes.ok) {
           const data = await eventRes.json();
-          
-          // Logic pengecekan apakah akses diizinkan
           const past = isEventPast(data.dateRaw, data.endTime || data.time);
           
           setEventData({
@@ -65,7 +75,6 @@ export default function VerificationScanPage() {
             isManualOpen: !!data.isManualOpen
           });
 
-          // Jika tidak lewat ATAU dibuka manual oleh admin, baru load peserta
           if (!past || data.isManualOpen) {
             const partRes = await fetch(`/api/events/${eventId}/participants`);
             if (partRes.ok) {
@@ -74,7 +83,7 @@ export default function VerificationScanPage() {
             }
             setStatus("idle");
           } else {
-            setStatus("idle"); // Status idle tapi nanti di-render sebagai 'Expired' berdasarkan eventData
+            setStatus("idle");
           }
         }
       } catch (err) {
@@ -100,6 +109,7 @@ export default function VerificationScanPage() {
     setSelectedUser(user);
     setSearchTerm(user.name);
     setSuggestions([]);
+    scrollToSignature(); // Otomatis arahkan ke TTD setelah pilih nama terdaftar
   };
 
   const clearSignature = () => {
@@ -148,7 +158,6 @@ export default function VerificationScanPage() {
     }
   };
 
-  // --- TAMPILAN LOADING AWAL ---
   if (status === "loading") {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-white">
@@ -158,7 +167,6 @@ export default function VerificationScanPage() {
     );
   }
 
-  // --- TAMPILAN JIKA RAPAT SUDAH BERAKHIR ---
   if (eventData.isPast && !eventData.isManualOpen) {
     return (
       <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-white relative">
@@ -184,7 +192,6 @@ export default function VerificationScanPage() {
     );
   }
 
-  // --- TAMPILAN BERHASIL ---
   if (status === "success") return (
     <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-6 text-white relative overflow-hidden">
       <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-96 h-96 bg-blue-600/20 rounded-full blur-[120px] pointer-events-none" />
@@ -262,16 +269,18 @@ export default function VerificationScanPage() {
               {eventData.rapatType === "no_reg" ? "Identitas Peserta" : "Konfirmasi Nama"}
             </label>
             <div className="space-y-3">
+              {/* INPUT NAMA */}
               <div className="relative">
                 {eventData.rapatType === "no_reg" ? 
-                  <UserPlus className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-500" size={20} /> : 
-                  <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-600" size={20} />
+                  <UserPlus className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-600" size={18} /> : 
+                  <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
                 }
                 <input 
                   value={searchTerm}
                   onChange={(e) => { setSearchTerm(e.target.value); if (selectedUser) setSelectedUser(null); }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && eventData.rapatType !== "no_reg") scrollToSignature(); }}
                   placeholder={eventData.rapatType === "no_reg" ? "Nama Lengkap..." : "Cari nama Anda..."} 
-                  className="w-full bg-slate-950 border border-slate-800 rounded-2xl py-5 pl-14 pr-4 focus:border-blue-500 outline-none transition-all" 
+                  className="w-full bg-slate-950 border border-slate-800 rounded-2xl py-5 pl-14 pr-4 focus:border-blue-500 outline-none transition-all text-sm" 
                 />
                 
                 {suggestions.length > 0 && (
@@ -289,24 +298,38 @@ export default function VerificationScanPage() {
                 )}
               </div>
 
+              {/* INPUT MANDIRI (HANYA NO REGISTRASI) */}
               {eventData.rapatType === "no_reg" && (
                 <div className="grid grid-cols-1 gap-3">
-                  <input 
-                    placeholder="Jabatan/Divisi..." 
-                    className="w-full bg-slate-950 border border-slate-800 rounded-2xl py-5 px-6 focus:border-blue-500 outline-none text-sm"
-                    onChange={(e) => setManualDivision(e.target.value)}
-                  />
-                  <input 
-                    placeholder="Instansi / Unit Kerja..." 
-                    className="w-full bg-slate-950 border border-slate-800 rounded-2xl py-5 px-6 focus:border-blue-500 outline-none text-sm"
-                    onChange={(e) => setManualInstansi(e.target.value)}
-                  />
+                  <div className="relative">
+                    <Briefcase className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
+                    <input 
+                      placeholder="Jabatan / Divisi..." 
+                      value={manualDivision}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-2xl py-5 pl-14 pr-4 focus:border-blue-500 outline-none text-sm transition-all"
+                      onChange={(e) => setManualDivision(e.target.value)}
+                    />
+                  </div>
+                  <div className="relative">
+                    <MapPin className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-600" size={18} />
+                    <input 
+                      placeholder="Instansi / Unit Kerja..." 
+                      value={manualInstansi}
+                      className="w-full bg-slate-950 border border-slate-800 rounded-2xl py-5 pl-14 pr-4 focus:border-blue-500 outline-none text-sm transition-all"
+                      onChange={(e) => setManualInstansi(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") scrollToSignature(); }}
+                    />
+                  </div>
                 </div>
               )}
             </div>
           </div>
 
-          <div className={`space-y-6 transition-all duration-500 ${(eventData.rapatType === "no_reg" || selectedUser) ? 'opacity-100' : 'opacity-20 pointer-events-none'}`}>
+          {/* AREA TANDA TANGAN */}
+          <div 
+            ref={signatureSectionRef} 
+            className={`space-y-6 transition-all duration-500 ${(eventData.rapatType === "no_reg" || selectedUser) ? 'opacity-100' : 'opacity-20 pointer-events-none'}`}
+          >
             <div className="space-y-3">
               <div className="flex justify-between items-center">
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
@@ -321,6 +344,9 @@ export default function VerificationScanPage() {
                   <SignatureComponent 
                     ref={sigCanvas}
                     penColor="#000"
+                    minWidth={1.2}  
+                    maxWidth={1.2}  
+                    dotSize={1.2}   
                     canvasProps={{ className: "w-full h-48", style: { touchAction: 'none' } }}
                   />
                 )}
