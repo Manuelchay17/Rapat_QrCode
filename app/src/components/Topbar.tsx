@@ -24,7 +24,7 @@ export default function Topbar() {
 
   return (
     // Perubahan: px-4 di mobile, px-8 di desktop. h-16 di mobile agar tidak terlalu makan tempat.
-    <header className="h-16 md:h-20 px-4 md:px-8 flex items-center justify-between bg-slate-900/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50 w-full">
+    <header className="h-16 md:h-20 px-4 md:px-8 flex items-center justify-between backdrop-blur-md  border-slate-800 sticky top-0 z-50 w-full">
       
       {/* BAGIAN KIRI - DINAMIS */}
       <div className="flex flex-col min-w-0 flex-1">
