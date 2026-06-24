@@ -344,9 +344,9 @@ export default function VerificationScanPage() {
                  <SignatureComponent 
   ref={sigCanvas}
   penColor="#000"
-  minWidth={1.3} // Naikkan sedikit ke 1.5 agar tidak terlalu tipis saat flat
-  maxWidth={1.3} // Harus sama persis dengan minWidth
-  dotSize={1.3}  
+  minWidth={1.2} // Naikkan sedikit ke 1.5 agar tidak terlalu tipis saat flat
+  maxWidth={1.2} // Harus sama persis dengan minWidth
+  dotSize={1.2}  
   velocityFilterWeight={0} // CRITICAL: Set ke 0 untuk mematikan fungsi tebal-tipis bawaan library
   canvasProps={{ className: "w-full h-48", style: { touchAction: 'none' } }}
 />
