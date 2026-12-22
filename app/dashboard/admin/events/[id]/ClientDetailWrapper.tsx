@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import {
   CalendarDays,
   Clock,
@@ -62,6 +63,18 @@ export default function ClientDetailWrapper({ eventData }: ClientDetailWrapperPr
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  // Kunci scroll halaman saat modal terbuka, tetapi daftar di dalam modal tetap bisa di-scroll.
+  useEffect(() => {
+    if (!activeModal) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [activeModal]);
 
   const qrUrl = useMemo(() => {
     if (typeof window === "undefined") return "";
@@ -311,22 +324,49 @@ useEffect(() => {
         </div>
       </div>
 
-      {/* Modal Detail */}
-      {activeModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md" onClick={() => setActiveModal(null)} />
-          <div className="relative bg-slate-900 border border-slate-700 w-full max-w-lg rounded-[1.5rem] md:rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="p-5 md:p-6 border-b border-slate-800 flex justify-between items-center bg-slate-900 sticky top-0 z-10">
-              <h2 className="text-lg md:text-xl font-bold flex items-center gap-2 text-white">
+      {/* Modal Detail: dirender di body agar tidak tertimpa stacking context layout */}
+      {activeModal && mounted && createPortal(
+        <div className="fixed inset-0 z-[200] overflow-y-auto overscroll-contain px-4 pt-24 pb-6 sm:pt-28">
+          {/* Overlay */}
+          <button
+            type="button"
+            aria-label="Tutup modal"
+            className="fixed inset-0 bg-slate-950/80 backdrop-blur-md"
+            onClick={() => setActiveModal(null)}
+          />
+
+          {/* Modal diberi jarak dari Topbar */}
+          <div className="relative z-[1] mx-auto flex w-full max-w-lg flex-col overflow-hidden rounded-[1.5rem] border border-slate-700 bg-slate-900 shadow-2xl md:rounded-[2.5rem] max-h-[calc(100dvh-8rem)] sm:max-h-[calc(100dvh-9rem)]">
+            <div className="sticky top-0 z-10 flex shrink-0 items-center justify-between border-b border-slate-800 bg-slate-900 p-5 md:p-6">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-white md:text-xl">
                 {activeModal === "hadir" ? "Detail Peserta Hadir" : "Sudah Registrasi"}
               </h2>
-              <button onClick={() => setActiveModal(null)} className="p-2 bg-slate-800 rounded-full text-slate-400 hover:text-white"><X size={20} /></button>
+              <button
+                type="button"
+                onClick={() => setActiveModal(null)}
+                aria-label="Tutup"
+                className="rounded-full bg-slate-800 p-2 text-slate-400 transition-colors hover:text-white"
+              >
+                <X size={20} />
+              </button>
             </div>
-            <div className="p-4 md:p-6 overflow-y-auto space-y-3 flex-1">
-              {(activeModal === "hadir" ? presentOnly : registeredOnly).map((p, i) => <ParticipantRow key={i} participant={p} isPresent={activeModal === "hadir"} />)}
+
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 md:p-6">
+              {(activeModal === "hadir" ? presentOnly : registeredOnly).length === 0 ? (
+                <EmptyState text="Belum ada peserta" />
+              ) : (
+                (activeModal === "hadir" ? presentOnly : registeredOnly).map((p, i) => (
+                  <ParticipantRow
+                    key={`${p.name}-${p.time}-${i}`}
+                    participant={p}
+                    isPresent={activeModal === "hadir"}
+                  />
+                ))
+              )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -16,6 +16,7 @@ import {
 
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
+import { createPortal } from "react-dom";
 import {
   createEventAction,
   updateEventAction,
@@ -409,10 +410,16 @@ export default function EventsPage() {
       </div>
 
       {/* MODAL TAMBAH DAN EDIT EVENT */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-md z-[999] flex items-center justify-center p-4">
+      {showModal && typeof document !== "undefined" &&
+        createPortal(
+        <div
+          className="fixed inset-0 z-[10000] flex items-center justify-center overflow-y-auto overscroll-contain bg-black/80 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="event-modal-title"
+        >
 
-          <div className="bg-slate-900 border border-slate-700 w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl relative animate-in fade-in zoom-in duration-200 overflow-y-auto max-h-[90vh]">
+          <div className="relative my-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto overscroll-contain rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl animate-in fade-in zoom-in duration-200 sm:rounded-[2.5rem] sm:p-8">
 
             <button
               onClick={() => setShowModal(false)}
@@ -423,7 +430,7 @@ export default function EventsPage() {
 
             <div className="mb-8">
 
-              <h2 className="text-2xl font-bold text-white">
+              <h2 id="event-modal-title" className="text-2xl font-bold text-white">
                 {editingEvent ? "Edit Event Rapat" : "Buat Event Baru"}
               </h2>
 
@@ -598,7 +605,8 @@ export default function EventsPage() {
 
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
     </div>

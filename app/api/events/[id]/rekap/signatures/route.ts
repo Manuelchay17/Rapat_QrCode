@@ -6,23 +6,24 @@ export async function GET(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const startTime = performance.now();
+
   try {
     const { id: eventId } = await params;
     const { searchParams } = new URL(req.url);
 
     const rawIds = searchParams.getAll("id");
 
-    if (rawIds.length === 0 || rawIds.length > 15) {
+    // Maksimal 100 peserta dalam satu request.
+    if (rawIds.length === 0 || rawIds.length > 100) {
       return NextResponse.json(
-        { message: "ID peserta harus berjumlah 1 sampai 15" },
+        { message: "ID peserta harus berjumlah 1 sampai 100" },
         { status: 400 }
       );
     }
 
-    // Konversi ID dari String menjadi Integer.
-    const ids = rawIds.map(Number);
+    const ids = [...new Set(rawIds.map(Number))];
 
-    // Validasi agar tidak menerima ID yang tidak valid.
     if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
       return NextResponse.json(
         { message: "ID peserta tidak valid" },
@@ -32,9 +33,7 @@ export async function GET(
 
     const peserta = await prisma.absensi.findMany({
       where: {
-        id: {
-          in: ids,
-        },
+        id: { in: ids },
         rapat_id: eventId,
         status: "present",
       },
@@ -42,6 +41,15 @@ export async function GET(
         id: true,
         signature_at_event: true,
       },
+    });
+
+    const duration = Math.round(performance.now() - startTime);
+
+    console.log("[SIGNATURE BATCH]", {
+      eventId,
+      requested: ids.length,
+      returned: peserta.length,
+      durationMs: duration,
     });
 
     return NextResponse.json(

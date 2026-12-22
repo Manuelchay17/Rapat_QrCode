@@ -57,42 +57,8 @@ export default function RekapAbsensiPage() {
     router.push(`/dashboard/admin/events/${eventId}`);
   };
 
-  // Mengambil tanda tangan untuk maksimal 15 peserta dalam satu request.
-  const fetchSignatures = useCallback(
-    async (rows: Participant[]): Promise<Participant[]> => {
-      if (rows.length === 0) return rows;
-
-      const query = new URLSearchParams();
-      rows.forEach((participant) => query.append("id", String(participant.id)));
-
-      const response = await fetch(
-        `/api/events/${eventId}/rekap/signatures?${query.toString()}`,
-        { cache: "no-store" }
-      );
-
-      if (!response.ok) {
-        throw new Error("Gagal mengambil tanda tangan peserta.");
-      }
-
-      const result = await response.json();
-      const signatureMap = new Map<string, string | null>(
-        (result.signatures || []).map(
-          (item: { id: string; signature: string | null }) => [
-            item.id,
-            item.signature,
-          ]
-        )
-      );
-
-      return rows.map((participant) => ({
-        ...participant,
-        signature: signatureMap.get(String(participant.id)) || null,
-      }));
-    },
-    [eventId]
-  );
-
-  // Mengambil halaman 2 dan seterusnya secara berurutan.
+  // Halaman pertama sudah membawa tanda tangan dari API rekap.
+  // Halaman berikutnya dimuat dengan maksimal 2 request bersamaan.
   const loadRemainingPages = useCallback(
     async (
       firstPageRows: Participant[],
@@ -103,30 +69,70 @@ export default function RekapAbsensiPage() {
       }
 
       const task = (async () => {
-        let allRows = [...firstPageRows];
         const totalPages = Math.ceil(total / PAGE_SIZE);
+        const pages = new Map<number, Participant[]>();
+        pages.set(1, firstPageRows);
 
-        for (let page = 2; page <= totalPages; page += 1) {
-          const response = await fetch(
-            `/api/events/${eventId}/rekap?page=${page}`,
-            { cache: "no-store" }
-          );
+        let nextPage = 2;
+        let loadedRows = firstPageRows.length;
 
-          if (!response.ok) {
-            throw new Error(`Gagal mengambil data peserta halaman ${page}.`);
+        const updateVisibleRows = () => {
+          // Tampilkan hanya halaman yang berurutan agar nomor peserta
+          // tidak berubah ketika request selesai dalam urutan berbeda.
+          const contiguousRows: Participant[] = [];
+
+          for (let page = 1; page <= totalPages; page += 1) {
+            const pageRows = pages.get(page);
+            if (!pageRows) break;
+            contiguousRows.push(...pageRows);
           }
-
-          const result = await response.json();
-          const pageRows = (result.peserta || []) as Participant[];
-          const signedRows = await fetchSignatures(pageRows);
-
-          allRows = [...allRows, ...signedRows];
 
           if (mountedRef.current) {
-            pesertaRef.current = allRows;
-            setPeserta(allRows);
-            setLoadedCount(allRows.length);
+            pesertaRef.current = contiguousRows;
+            setPeserta(contiguousRows);
+            setLoadedCount(loadedRows);
           }
+        };
+
+        const worker = async () => {
+          while (true) {
+            const page = nextPage++;
+            if (page > totalPages) return;
+
+            const response = await fetch(
+              `/api/events/${eventId}/rekap?page=${page}`,
+              { cache: "no-store" }
+            );
+
+            if (!response.ok) {
+              throw new Error(`Gagal mengambil data peserta halaman ${page}.`);
+            }
+
+            const result = await response.json();
+            const pageRows = (result.peserta || []) as Participant[];
+            pages.set(page, pageRows);
+            loadedRows += pageRows.length;
+            updateVisibleRows();
+          }
+        };
+
+        // Dua worker dipilih agar request paralel tidak membebani database.
+        const workerCount = Math.min(2, Math.max(0, totalPages - 1));
+        const workerResults = await Promise.allSettled(
+          Array.from({ length: workerCount }, () => worker())
+        );
+
+        const failedWorker = workerResults.find(
+          (result): result is PromiseRejectedResult => result.status === "rejected"
+        );
+
+        if (failedWorker) {
+          throw failedWorker.reason;
+        }
+
+        const allRows: Participant[] = [];
+        for (let page = 1; page <= totalPages; page += 1) {
+          allRows.push(...(pages.get(page) || []));
         }
 
         if (allRows.length !== total) {
@@ -136,6 +142,9 @@ export default function RekapAbsensiPage() {
         }
 
         if (mountedRef.current) {
+          pesertaRef.current = allRows;
+          setPeserta(allRows);
+          setLoadedCount(allRows.length);
           setAllLoaded(true);
           setLoadError("");
         }
@@ -151,7 +160,7 @@ export default function RekapAbsensiPage() {
         loadingPromiseRef.current = null;
       }
     },
-    [eventId, fetchSignatures]
+    [eventId]
   );
 
   useEffect(() => {
@@ -179,23 +188,22 @@ export default function RekapAbsensiPage() {
 
         const result = await response.json();
         const firstRows = (result.peserta || []) as Participant[];
-        const signedFirstRows = await fetchSignatures(firstRows);
 
         if (cancelled) return;
 
         setEventInfo(result.event || null);
         setTotalPeserta(result.pagination?.total ?? firstRows.length);
-        setPeserta(signedFirstRows);
-        pesertaRef.current = signedFirstRows;
-        setLoadedCount(signedFirstRows.length);
+        setPeserta(firstRows);
+        pesertaRef.current = firstRows;
+        setLoadedCount(firstRows.length);
         setLoading(false);
 
         const total = result.pagination?.total ?? firstRows.length;
 
-        if (signedFirstRows.length >= total) {
+        if (firstRows.length >= total) {
           setAllLoaded(true);
         } else {
-          loadRemainingPages(signedFirstRows, total).catch((error) => {
+          loadRemainingPages(firstRows, total).catch((error) => {
             console.error("Gagal memuat seluruh peserta:", error);
             if (!cancelled && mountedRef.current) {
               setLoadError(
@@ -225,7 +233,7 @@ export default function RekapAbsensiPage() {
       cancelled = true;
       mountedRef.current = false;
     };
-  }, [eventId, fetchSignatures, loadRemainingPages]);
+  }, [eventId, loadRemainingPages]);
 
   const ensureAllParticipantsLoaded = async (): Promise<Participant[]> => {
     if (allLoaded && pesertaRef.current.length === totalPeserta) {
@@ -241,7 +249,7 @@ export default function RekapAbsensiPage() {
     }
 
     throw new Error(
-      "Pemuatan peserta belum berjalan. Silakan coba kembali beberapa saat lagi."
+      loadError || "Data peserta masih disiapkan. Silakan tunggu sampai pemuatan dimulai atau coba kembali."
     );
   };
 

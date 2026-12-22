@@ -1,9 +1,10 @@
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "mysql" // 1. Ubah dari postgresql ke mysql
+  provider = "mysql"
   url      = env("DATABASE_URL")
 }
 
@@ -12,39 +13,42 @@ model Event {
   title        String
   dateRaw      String
   time         String
-  endTime      String?   
+  endTime      String?
   location     String
-  description  String?   @db.Text // Di MySQL, string panjang sebaiknya pakai @db.Text
+  description  String?   @db.Text
   participants Int       @default(0)
   status       String    @default("active")
   createdAt    DateTime  @default(now())
   rapat_type   String    @default("with_reg")
-  isManualOpen Boolean   @default(false) 
+  isManualOpen Boolean   @default(false)
   absensi      Absensi[]
 
-  @@map("events") // Opsional: Biar konsisten huruf kecil plural di database
+  @@map("events")
 }
 
 model Absensi {
   id                 Int      @id @default(autoincrement())
   rapat_id           String
-  participant_name   String   
+  participant_name   String
   check_in_time      String?
   status             String   @default("registered")
   division           String?
-  signature_at_event String?  @db.LongText // 2. Untuk tanda tangan (base64) di MySQL, gunakan @db.LongText agar muat banyak karakter
+  signature_at_event String?  @db.LongText
 
-  // Relasi ke Event
-  event              Event    @relation(fields: [rapat_id], references: [id])
+  event Event @relation(fields: [rapat_id], references: [id])
 
-  @@index([rapat_id]) // 3. MySQL butuh index eksplisit untuk Foreign Key relasi
+  // Index foreign key yang sudah ada
+  @@index([rapat_id], map: "absensi_rapat_id_idx")
+
+  @@index([rapat_id, status, check_in_time], map: "idx_absensi_rekap")
+
   @@map("absensi")
 }
 
 model Admin {
   id        String   @id @default(cuid())
-  email     String   @unique 
-  password  String   
+  email     String   @unique
+  password  String
   createdAt DateTime @default(now())
 
   @@map("admins")

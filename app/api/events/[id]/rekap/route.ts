@@ -15,9 +15,11 @@ export async function GET(
     const { searchParams } = new URL(req.url);
 
     const requestedPage = Number(searchParams.get("page") || 1);
-    const page = Number.isInteger(requestedPage) && requestedPage > 0
-      ? requestedPage
-      : 1;
+
+    const page =
+      Number.isInteger(requestedPage) && requestedPage > 0
+        ? requestedPage
+        : 1;
 
     const where = {
       rapat_id: id,
@@ -49,10 +51,12 @@ export async function GET(
           participant_name: true,
           division: true,
           check_in_time: true,
+          signature_at_event: true,
         },
-        orderBy: {
-          check_in_time: "asc",
-        },
+        orderBy: [
+          { check_in_time: "asc" },
+          { id: "asc" },
+        ],
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
       }),
@@ -90,13 +94,13 @@ export async function GET(
         participant_name: p.participant_name,
         division: p.division || "-",
         time: displayTime,
-        signature: null,
+        signature: p.signature_at_event || null,
       };
     });
 
     const duration = Math.round(performance.now() - startTime);
 
-    console.log("[REKAP PAGINATION]", {
+    console.log("[REKAP API]", {
       eventId: id,
       page,
       rows: peserta.length,
@@ -125,7 +129,8 @@ export async function GET(
         },
       }
     );
-  } catch (error: unknown) {
+
+  } catch (error) {
     console.error("REKAP API ERROR:", error);
 
     return NextResponse.json(
