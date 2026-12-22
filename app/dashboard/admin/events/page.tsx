@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, MapPin, QrCode, Users, X, ChevronRight, Info, Clock, Edit3 } from "lucide-react";
+import { CalendarDays, MapPin, QrCode, Users, X, ChevronRight, Info, Clock, Edit3, Search} from "lucide-react";
 import Link from "next/link";
 import { useState, useEffect, useMemo } from "react";
 import { createEventAction, updateEventAction, getEvents } from "./_actions";
@@ -29,6 +29,8 @@ export default function EventsPage() {
 
   const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
   const years = [2024, 2025, 2026];
+
+ const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     const fetchData = async () => {
@@ -74,14 +76,29 @@ export default function EventsPage() {
     setEvents(updatedData as EventItem[]);
   }
 
-  const filteredEvents = useMemo(() => {
-    return events.filter((event) => {
-      const d = new Date(event.dateRaw);
-      const matchMonth = selectedMonth === "all" || d.getMonth() === Number(selectedMonth);
-      const matchYear = selectedYear === "all" || d.getFullYear() === Number(selectedYear);
-      return matchMonth && matchYear;
-    });
-  }, [events, selectedMonth, selectedYear]);
+ 
+const filteredEvents = useMemo(() => {
+  const query = searchQuery.trim().toLowerCase();
+
+  return events.filter((event) => {
+    const d = new Date(event.dateRaw);
+
+    const matchMonth =
+      selectedMonth === "all" ||
+      d.getMonth() === Number(selectedMonth);
+
+    const matchYear =
+      selectedYear === "all" ||
+      d.getFullYear() === Number(selectedYear);
+
+    const matchSearch =
+      !query ||
+      event.title.toLowerCase().includes(query);
+
+    return matchMonth && matchYear && matchSearch;
+  });
+}, [events, selectedMonth, selectedYear, searchQuery]);
+
 
   const formatIndoDate = (dateStr: string) => {
     try {
@@ -99,6 +116,7 @@ export default function EventsPage() {
     <div className="space-y-8 relative text-white min-h-screen pb-20">
       {/* Bagian Header Dataset Rapat */}
 <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+
   {/* Perubahan: text-center di mobile, text-left di desktop */}
   <div className="text-center md:text-left space-y-1">
     <h1 className="text-2xl md:text-3xl font-bold text-white tracking-tight">
@@ -108,6 +126,7 @@ export default function EventsPage() {
       Kelola rapat dan absensi peserta secara real-time
     </p>
   </div>
+    
 
   {/* Filter & Tombol: Ikut rata tengah di mobile */}
   <div className="flex flex-row items-center justify-center md:justify-end gap-3">
@@ -149,6 +168,31 @@ export default function EventsPage() {
 
    
   </div>
+</div>
+{/* SEARCH BAR */}
+<div className="w-full max-w-[400px] mb-6 relative">
+  <Search
+    size={17}
+    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-300"
+  />
+
+  <input
+    type="text"
+    value={searchQuery}
+    onChange={(e) => setSearchQuery(e.target.value)}
+    placeholder="Cari nama atau judul rapat..."
+    className="w-full h-11 bg-slate-800/80 border border-slate-700 rounded-xl pl-11 pr-10 text-sm text-white placeholder:text-slate-300 outline-none focus:border-blue-500 transition-all"
+  />
+
+  {searchQuery && (
+    <button
+      type="button"
+      onClick={() => setSearchQuery("")}
+      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+    >
+      <X size={16} />
+    </button>
+  )}
 </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">

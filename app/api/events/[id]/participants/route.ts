@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 
@@ -6,32 +7,55 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const resolvedParams = await params;
-    const eventId = resolvedParams.id;
+    const { id: eventId } = await params;
+
+    const start = performance.now();
 
     const participants = await prisma.absensi.findMany({
-      where: { rapat_id: eventId },
-      orderBy: { id: 'desc' },
+      where: {
+        rapat_id: eventId,
+      },
+      select: {
+        id: true,
+        participant_name: true,
+        division: true,
+        status: true,
+        check_in_time: true,
+      },
+      orderBy: {
+        id: "desc",
+      },
     });
 
-    // Format data sederhana
+    const queryTime = performance.now() - start;
+
+    console.log(
+      `[PARTICIPANTS] Event: ${eventId}, Rows: ${participants.length}, Query: ${queryTime.toFixed(2)} ms`
+    );
+
     const formattedData = participants.map((p) => ({
       name: p.participant_name,
       division: p.division || "-",
-      signature_data: p.signature_at_event, 
       status: p.status,
       time: p.check_in_time || "-",
     }));
 
-    return NextResponse.json(formattedData);
+    return NextResponse.json(formattedData, {
+      headers: {
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
+    });
+
   } catch (error: unknown) {
     console.error("Error Fetching Participants:", error);
 
-    // Cek apakah error adalah instance dari Error untuk mengambil pesannya
-    const errorMessage = error instanceof Error ? error.message : "Terjadi kesalahan internal";
+    const message =
+      error instanceof Error
+        ? error.message
+        : "Terjadi kesalahan internal";
 
     return NextResponse.json(
-      { message: "Gagal: " + errorMessage }, 
+      { message: "Gagal: " + message },
       { status: 500 }
     );
   }

@@ -74,23 +74,58 @@ export default function ClientDetailWrapper({ eventData }: ClientDetailWrapperPr
     return `${window.location.origin}${targetPath}`;
   }, [eventData.id, isNoReg]);
 
-  useEffect(() => {
-    const fetchParticipants = async () => {
-      try {
-        const response = await fetch(`/api/events/${eventData.id}/participants`);
-        if (response.ok) {
-          const data = await response.json();
-          setParticipants(data);
-        }
-      } catch (err) {
-        console.error("Gagal sinkronisasi:", err);
-      }
-    };
+  
+useEffect(() => {
+  let cancelled = false;
+  let timeout: ReturnType<typeof setTimeout>;
+  let controller: AbortController | null = null;
 
-    fetchParticipants();
-    const interval = setInterval(fetchParticipants, 3000);
-    return () => clearInterval(interval);
-  }, [eventData.id]);
+  const fetchParticipants = async () => {
+    controller = new AbortController();
+
+    try {
+      const response = await fetch(
+        `/api/events/${eventData.id}/participants`,
+        {
+          cache: "no-store",
+          signal: controller.signal,
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Gagal mengambil data peserta");
+      }
+
+      const data = await response.json();
+
+      if (!cancelled && Array.isArray(data)) {
+        setParticipants(data);
+      }
+
+    } catch (error) {
+      if (
+        !cancelled &&
+        (error as Error).name !== "AbortError"
+      ) {
+        console.error("Gagal sinkronisasi:", error);
+      }
+
+    } finally {
+      if (!cancelled) {
+        timeout = setTimeout(fetchParticipants, 15000);
+      }
+    }
+  };
+
+  fetchParticipants();
+
+  return () => {
+    cancelled = true;
+    clearTimeout(timeout);
+    controller?.abort();
+  };
+}, [eventData.id]);
+
 
   // --- Penambahan Fungsi Toggle ---
   const handleToggleAkses = async () => {

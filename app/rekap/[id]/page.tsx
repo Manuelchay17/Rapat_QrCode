@@ -71,12 +71,12 @@ const handleBack = () => {
       // REVISI UTAMA: Mencegah baris terpotong antar halaman
       rowPageBreak: 'avoid', 
       margin: { top: 20, left: 20, right: 20, bottom: 20 }, 
-      head: [['NO', 'NAMA LENGKAP', 'JABATAN / INSTANSI', 'WAKTU', 'TANDA TANGAN']],
+      head: [['NO', 'NAMA LENGKAP', 'JABATAN / INSTANSI', 'TANDA TANGAN']],
       body: tableRowsForPDF.map((p, i) => [
         i + 1,
         p.isPlaceholder ? "" : (p.participant_name?.toUpperCase() || ""),
         p.isPlaceholder ? "" : (p.division?.toUpperCase() || "-"),
-        p.isPlaceholder ? "" : (p.time || "-"),
+       
         "" 
       ]),
       theme: 'grid',
@@ -91,12 +91,11 @@ const handleBack = () => {
         valign: 'middle'
       },
       columnStyles: {
-        0: { cellWidth: 10, halign: 'center' },
-        1: { cellWidth: 55 },
-        2: { cellWidth: 50 },
-        3: { cellWidth: 20, halign: 'center' },
-        4: { cellWidth: 35, minCellHeight: 14 }
-      },
+  0: { cellWidth: 10, halign: 'center' },
+  1: { cellWidth: 65 },
+  2: { cellWidth: 65 },
+  3: { cellWidth: 35, minCellHeight: 14 }
+},
       didDrawPage: (data) => {
         if (data.pageNumber === 1) {
           doc.setFont("times", "bold");
@@ -111,14 +110,41 @@ const handleBack = () => {
           doc.line(20, 33, 190, 33); 
           
           doc.setFont("times", "normal");
-          doc.setFontSize(11);
-          doc.text(`Hari / Tanggal  : ${eventInfo?.dateRaw || "-"}`, 20, 42);
-          doc.text(`Waktu               : ${eventInfo?.time || "-"} WIB s/d Selesai`, 20, 48);
-          doc.text(`Tempat             : ${eventInfo?.location || "-"}`, 20, 54);
+        
+doc.setFont("helvetica", "normal");
+doc.setFontSize(12);
+
+const rawDate = eventInfo?.dateRaw || "";
+const formattedDate = rawDate
+  ? new Date(`${rawDate}T00:00:00`).toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    })
+  : "-";
+
+const labelX = 20;
+const colonX = 49;
+const valueX = 53;
+
+const infoRows = [
+  ["Hari / Tanggal", formattedDate],
+  ["Waktu", `${eventInfo?.time || "-"} WIB s/d Selesai`],
+  ["Tempat", eventInfo?.location || "-"],
+];
+
+infoRows.forEach(([label, value], index) => {
+  const y = 42 + index * 7;
+
+  doc.text(label, labelX, y);
+  doc.text(":", colonX, y);
+  doc.text(value, valueX, y);
+});
+
         }
       },
       didDrawCell: (data) => {
-        if (data.section === 'body' && data.column.index === 4) {
+        if (data.section === 'body' && data.column.index === 3) {
           const rowIndex = data.row.index;
           const p = tableRowsForPDF[rowIndex];
           if (p && !p.isPlaceholder && p.signature) {
@@ -273,23 +299,55 @@ const handleBack = () => {
               <h2 className="text-lg font-bold uppercase leading-tight">{eventInfo?.title || "Judul Rapat"}</h2>
             </div>
 
-            {/* Info Rapat */}
-            <div className="mb-6 space-y-1 text-[13px]">
-              <div className="grid grid-cols-[100px_10px_1fr]">
-                <span>Hari / Tanggal</span><span>:</span><span className="font-medium">{eventInfo?.dateRaw || "-"}</span>
-                <span>Waktu</span><span>:</span><span className="font-medium">{eventInfo?.time || "-"} WIB s/d Selesai</span>
-                <span>Tempat</span><span>:</span><span className="font-medium">{eventInfo?.location || "-"}</span>
-              </div>
-            </div>
+           
+{/* Info Rapat */}
+
+
+<div
+  className="mb-6 space-y-1 text-[14px] font-serif font-normal"
+  style={{
+    fontVariantNumeric: "lining-nums tabular-nums",
+    fontFeatureSettings: '"lnum" 1, "onum" 0, "tnum" 1',
+  }}
+>
+  <div className="grid grid-cols-[100px_10px_1fr]">
+
+    <span>Hari / Tanggal</span>
+    <span>:</span>
+    <span>
+      {eventInfo?.dateRaw
+        ? new Date(`${eventInfo.dateRaw}T00:00:00`).toLocaleDateString("id-ID", {
+            day: "2-digit",
+            month: "long",
+            year: "numeric",
+          })
+        : "-"}
+    </span>
+
+    <span>Waktu</span>
+    <span>:</span>
+    <span>
+      {eventInfo?.time || "-"} WIB s/d Selesai
+    </span>
+
+    <span>Tempat</span>
+    <span>:</span>
+    <span>
+      {eventInfo?.location || "-"}
+    </span>
+
+  </div>
+</div>
+
+
 
             {/* Tabel */}
             <table className="w-full border-collapse border-[0.5px] border-black text-[12px]">
               <thead>
-                <tr className="bg-slate-100">
+                <tr className="">
                   <th className="border-[0.5px] border-black p-2 w-10 text-center uppercase">No</th>
                   <th className="border-[0.5px] border-black p-2 text-left uppercase">Nama Lengkap</th>
                   <th className="border-[0.5px] border-black p-2 text-left uppercase">Jabatan / Instansi</th>
-                  <th className="border-[0.5px] border-black p-2 w-20 text-center uppercase">Waktu</th>
                   <th className="border-[0.5px] border-black p-2 w-32 text-center uppercase">Tanda Tangan</th>
                 </tr>
               </thead>
@@ -302,9 +360,8 @@ const handleBack = () => {
                       <td className="border-[0.5px] border-black text-center">{i + 1}</td>
                       <td className="border-[0.5px] border-black px-3 font-bold uppercase">{p.isPlaceholder ? "" : p.participant_name}</td>
                       <td className="border-[0.5px] border-black px-3">{p.isPlaceholder ? "" : (p.division || "-")}</td>
-                      <td className="border-[0.5px] border-black text-center font-mono text-[11px]">{p.isPlaceholder ? "" : p.time}</td>
                       <td className="border-[0.5px] border-black p-1 relative">
-                        <span className="absolute top-0.5 left-0.5 text-[8px] text-slate-400">{i+1}.</span>
+                        <span className="absolute top-0.5 left-0.5 text-[8px] text-black">{i+1}.</span>
                         {!p.isPlaceholder && p.signature && (
                           <img src={p.signature} className="h-9 w-full object-contain mix-blend-multiply" alt="" />
                         )}
